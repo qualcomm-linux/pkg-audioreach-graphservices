@@ -2,3 +2,12 @@ fix-shared-library-linkage.patch
 fix-ats-pc-include-path.patch
 0003-build-rename-shared-libraries-to-libaudioreach.patch
 0004-build-remove-empty-SPF-shared-library.patch
+0005-ats-make-MCS-buildable-and-robust-on-Linux.patch
+0006-mcs-import-Media-Control-Service-sources.patch
+0007-mcs-port-to-AudioReach-Linux-and-build-with-with-mcs.patch
+0008-mcs-add-mcs_test-tool.patch
+0009-mcs-use-PAL-s-mixer_paths_-card-.xml-on-Linux.patch
+0010-mcs-mcs_test-add-C-to-set-the-device-channel-count.patch
+0011-mcs-apply-the-device-mixer-path-before-opening-the-P.patch
+0012-mcs-disconnect-the-back-end-before-closing-the-PCM.patch
+0013-mcs-mcs_test-record-2-channels-by-default.patch

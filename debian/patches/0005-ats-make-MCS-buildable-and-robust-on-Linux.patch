@@ -1,0 +1,197 @@
+From: Saurav Kumar <sauravk@qti.qualcomm.com>
+Date: Wed, 2 Dec 2026 20:11:04 +0530
+Subject: ats: make MCS buildable and robust on Linux
+
+- configure: add --with-mcs (MCS_ENABLED), link libar-ats with -ldl and
+  install mcs_api.h for libmcs.
+- mcs shim: keep libmcs symbols private, look up mcs_get_api_version
+  optionally (fall back to v1.0), reset symbols on unload and return
+  AR_ENOTREADY when libmcs is not loaded.
+- ats_mcs: validate the STOP_2 request.
+
+Comment: Adapted to the libaudioreach-* library names from 0003.
+Forwarded: https://github.com/AudioReach/audioreach-graphservices/pull/153
+Signed-off-by: Saurav Kumar <sauravk@qti.qualcomm.com>
+---
+ acdb/ats/Makefile.am              |  9 +++++-
+ acdb/ats/mcs/common/src/ats_mcs.c | 14 +++++++++
+ acdb/ats/mcs/linux/mcs.c          | 48 +++++++++++++++++++++++++------
+ configure.ac                      |  7 +++++
+ 4 files changed, 69 insertions(+), 9 deletions(-)
+
+diff --git a/acdb/ats/Makefile.am b/acdb/ats/Makefile.am
+index 30505da..27e1fc5 100644
+--- a/acdb/ats/Makefile.am
++++ b/acdb/ats/Makefile.am
+@@ -40,7 +40,8 @@ AM_CFLAGS += -I ${srcdir}/inc \
+ 
+ AM_CPPFLAGS = $(AM_CFLAGS)
+ 
+-ats_headers = ./api/ats.h
++ats_headers = ./api/ats.h \
++              ./mcs/common/api/mcs_api.h
+ 
+ ats_c_sources = ./src/ats.c \
+                 ./src/ats_command.c \
+@@ -98,6 +99,12 @@ libaudioreach_ats_la_CFLAGS += -DATS_DATA_LOGGING
+ libaudioreach_ats_la_CPPFLAGS += -DATS_DATA_LOGGING
+ endif
+ 
++if MCS_ENABLED
++libaudioreach_ats_la_CFLAGS += -DMCS_ENABLED
++libaudioreach_ats_la_CPPFLAGS += -DMCS_ENABLED
++libaudioreach_ats_la_LIBADD += -ldl
++endif
++
+ libaudioreach_ats_la_LDFLAGS = -shared -version-number @LT_VERSION_NUMBER@
+ 
+ AM_CPPFLAGS += -DSOCK_PATH='"/usr/bin/gateway/ats_sockets"' \
+diff --git a/acdb/ats/mcs/common/src/ats_mcs.c b/acdb/ats/mcs/common/src/ats_mcs.c
+index 3db0b8b..c9d28e6 100644
+--- a/acdb/ats/mcs/common/src/ats_mcs.c
++++ b/acdb/ats/mcs/common/src/ats_mcs.c
+@@ -802,7 +802,21 @@ int32_t mcs_stop_2(
+     uint32_t offset = 0;
+     mcs_session_handles_t req = { 0 };
+ 
++    if (IsNull(cmd_buf) || cmd_buf_size < sizeof(uint32_t))
++    {
++        ATS_ERR("Error[%d]: Invalid STOP_2 request", AR_EBADPARAM);
++        return AR_EBADPARAM;
++    }
++
+     ATS_READ_SEEK_UI32(req.num_handles, cmd_buf, offset);
++
++    if (req.num_handles == 0 ||
++        req.num_handles > (cmd_buf_size - offset) / sizeof(uint32_t))
++    {
++        ATS_ERR("Error[%d]: STOP_2 num_handles %u does not fit in %u byte request",
++            AR_EBADPARAM, req.num_handles, cmd_buf_size);
++        return AR_EBADPARAM;
++    }
+     req.handles = (uint32_t*)(cmd_buf + offset);
+ 
+     ATS_INFO("Stopping MCS media session(s)");
+diff --git a/acdb/ats/mcs/linux/mcs.c b/acdb/ats/mcs/linux/mcs.c
+index 0ee6e0d..160652d 100644
+--- a/acdb/ats/mcs/linux/mcs.c
++++ b/acdb/ats/mcs/linux/mcs.c
+@@ -21,17 +21,32 @@ typedef int32_t(*mcs_stream_cmd_t)(
+ 
+ typedef int32_t(*mcs_init_t)(void);
+ typedef int32_t(*mcs_deinit_t)(void);
+-mcs_init_t pal_mcs_init;
+-mcs_deinit_t pal_mcs_deinit;
+-mcs_stream_cmd_t pal_mcs_stream_cmd;
++typedef int32_t(*mcs_get_api_version_t)(mcs_version_t *api_version);
++static mcs_init_t pal_mcs_init;
++static mcs_deinit_t pal_mcs_deinit;
++static mcs_stream_cmd_t pal_mcs_stream_cmd;
++/* Optional: libmcs builds that implement the v1.1 commands (PLAY_2, REC_2,
++ * STOP_2, MULTI_PLAY_REC) export this. Older libmcs builds don't, and are
++ * reported as v1.0. */
++static mcs_get_api_version_t pal_mcs_get_api_version;
+ 
+ /*------------------------------------------
+ * MCS Dynamic loading
+ *------------------------------------------*/
+ 
+ #include <dlfcn.h>
++#ifndef MCS_LIB
+ #define MCS_LIB  "libmcs.so"
+-void* mcsLibHandle = NULL;
++#endif
++static void* mcsLibHandle = NULL;
++
++static void reset_mcs_symbols(void)
++{
++    pal_mcs_init = NULL;
++    pal_mcs_deinit = NULL;
++    pal_mcs_stream_cmd = NULL;
++    pal_mcs_get_api_version = NULL;
++}
+ 
+ /**
+ * \brief
+@@ -81,7 +96,15 @@ int32_t load_mcs_lib()
+           status = AR_EFAILED;
+           dlclose(mcsLibHandle);
+           mcsLibHandle = NULL;
++          reset_mcs_symbols();
++          return status;
+     }
++
++    pal_mcs_get_api_version =
++        (mcs_get_api_version_t)dlsym(mcsLibHandle, "mcs_get_api_version");
++    if (!pal_mcs_get_api_version)
++        ATS_INFO("%s has no mcs_get_api_version, assuming MCS API v1.0", MCS_LIB);
++
+      return status;
+ }
+ 
+@@ -98,6 +121,9 @@ int32_t mcs_init(void)
+     status = pal_mcs_init();
+     if(AR_FAILED(status)) {
+         ATS_ERR("Error[%d]: libmcs init failed", status);
++        /* Keep the library loaded: ats_mcs_init() failure path calls
++         * mcs_deinit(), which releases it. Never leave stream_cmd usable. */
++        pal_mcs_stream_cmd = NULL;
+         return status;
+     }
+ 
+@@ -112,6 +138,10 @@ int32_t mcs_stream_cmd(
+     uint32_t rsp_buf_size,
+     uint32_t *rsp_buf_bytes_filled)
+ {
++    if (!pal_mcs_stream_cmd) {
++        ATS_ERR("libmcs is not loaded");
++        return AR_ENOTREADY;
++    }
+     return pal_mcs_stream_cmd(cmd,
+     cmd_buf, cmd_buf_size,
+     rsp_buf, rsp_buf_size,
+@@ -121,11 +151,14 @@ int32_t mcs_stream_cmd(
+ int32_t mcs_get_api_version(mcs_version_t* api_version)
+ {
+     if (!api_version)
+-        return 0;
++        return AR_EBADPARAM;
++
++    if (pal_mcs_get_api_version)
++        return pal_mcs_get_api_version(api_version);
+ 
+     api_version->major = MCS_API_MAJOR_VERSION_1;
+     api_version->minor = MCS_API_MINOR_VERSION_0;
+-    return 0;
++    return AR_EOK;
+ }
+ 
+ int32_t mcs_deinit(void)
+@@ -137,8 +170,7 @@ int32_t mcs_deinit(void)
+         dlclose(mcsLibHandle);
+         mcsLibHandle = NULL;
+     }
+-    pal_mcs_init = NULL;
+-    pal_mcs_deinit = NULL;
++    reset_mcs_symbols();
+     return status;
+ }
+ #else
+diff --git a/configure.ac b/configure.ac
+index 3814ba7..4496c20 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -71,6 +71,13 @@ AC_ARG_WITH([cutils],
+      [with_cutils=yes])
+ AM_CONDITIONAL([CUTILS_SUPPORTED], [test "x${with_cutils}" = "xyes"])
+ 
++AC_ARG_WITH([mcs],
++    AS_HELP_STRING([--with-mcs],
++        [Enable ATS Media Control Service; dlopen()s libmcs.so at runtime (default is no)]),
++    [with_mcs=$withval],
++    [with_mcs=no])
++AM_CONDITIONAL([MCS_ENABLED], [test "x${with_mcs}" = "xyes"])
++
+ AC_ARG_WITH([ats_transport_tcp_ip],
+     AS_HELP_STRING([Use ats transport TCP/IP (default is yes)]),
+      [with_ats_transport_tcp_ip=$withval],

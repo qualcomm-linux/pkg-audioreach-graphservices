@@ -1,3 +1,4 @@
 usr/include/ats.h
 usr/lib/*/libaudioreach-ats.so
 usr/lib/*/pkgconfig/ats.pc
+usr/include/mcs_api.h

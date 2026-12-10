@@ -1,0 +1,61 @@
+From: Saurav Kumar <sauravk@qti.qualcomm.com>
+Date: Wed, 9 Dec 2026 14:41:25 +0530
+Subject: [PATCH] mcs: apply the device mixer path before opening the PCM
+
+libmcs applied the mixer path of the device after pcm_open(), i.e. after
+the back end was already opened and configured, right before pcm_start().
+PAL applies the same path when it opens the device, before the graph and
+the back end are opened. On GLYMUR CRD (WSA884x speaker) the MCS playback
+graph started and consumed data in real time, but nothing was heard and
+the WSA SoundWire side never became active.
+
+Apply the path before pcm_open() and reset it if the open fails.
+
+Forwarded: https://github.com/AudioReach/audioreach-graphservices/pull/153
+Signed-off-by: Saurav Kumar <sauravk@qti.qualcomm.com>
+---
+ mcs/src/mcs.c | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/mcs/src/mcs.c b/mcs/src/mcs.c
+index 782dbbd..5835a62 100644
+--- a/mcs/src/mcs.c
++++ b/mcs/src/mcs.c
+@@ -778,12 +778,24 @@ static int mcs_pcm_prepare(unsigned int pcm_flags, int device,
+ 
+     mcs_fill_pcm_config(&config, sp);
+ 
++    /*
++     * Apply the mixer path before the PCM is opened, as PAL does when it
++     * opens the device: opening the PCM opens the back end, and codecs
++     * such as WSA884x add their SoundWire ports to the stream at back end
++     * hw_params according to the path controls. Applied later, the graph
++     * runs but the codec gets no data.
++     */
++    if (ar && snd_device_name && snd_device_name[0])
++        audio_route_apply_and_update_path(ar, snd_device_name);
++
+     pcm = pcm_open(card, (unsigned int)device, pcm_flags, &config);
+     if (!pcm || !pcm_is_ready(pcm)) {
+         AR_LOG_ERR(LOG_TAG, "Unable to open PCM %u,%d (%s)", card, device,
+                    pcm ? pcm_get_error(pcm) : "no memory");
+         if (pcm)
+             pcm_close(pcm);
++        if (ar && snd_device_name && snd_device_name[0])
++            audio_route_reset_and_update_path(ar, snd_device_name);
+         return -EINVAL;
+     }
+ 
+@@ -794,9 +806,6 @@ static int mcs_pcm_prepare(unsigned int pcm_flags, int device,
+                 config.channels, config.rate, pcm_format_to_bits(config.format),
+                 *buffer_size);
+ 
+-    if (ar && snd_device_name && snd_device_name[0])
+-        audio_route_apply_and_update_path(ar, snd_device_name);
+-
+     ret = pcm_start(pcm);
+     if (ret < 0) {
+         AR_LOG_ERR(LOG_TAG, "pcm_start failed (%s)", pcm_get_error(pcm));
+-- 
+2.34.1
+

@@ -1,0 +1,81 @@
+From: Saurav Kumar <sauravk@qti.qualcomm.com>
+Date: Tue, 8 Dec 2026 19:08:42 +0530
+Subject: mcs: use PAL's mixer_paths_<card>.xml on Linux
+
+On LINUX_ENABLED builds libmcs only looked for mixer_paths_wsa_<card>.xml,
+a legacy name. AudioReach Linux targets ship mixer_paths_<card>.xml (the
+name PAL uses), so on GLYMUR CRD no mixer path was applied: the MCS
+speaker graph started and consumed data but the WSA codec path stayed
+off and nothing was heard.
+
+Try mixer_paths_<card>.xml first and keep mixer_paths_wsa_<card>.xml as
+a fallback, each with and without the card variant.
+
+Forwarded: https://github.com/AudioReach/audioreach-graphservices/pull/153
+Signed-off-by: Saurav Kumar <sauravk@qti.qualcomm.com>
+---
+ mcs/src/mcs.c | 35 ++++++++++++++++++++---------------
+ 1 file changed, 20 insertions(+), 15 deletions(-)
+
+diff --git a/mcs/src/mcs.c b/mcs/src/mcs.c
+index edc5414..782dbbd 100644
+--- a/mcs/src/mcs.c
++++ b/mcs/src/mcs.c
+@@ -102,12 +102,14 @@
+ #endif
+ #endif
+ 
++/*
++ * Mixer paths file base names, tried in order. mixer_paths_<card>.xml is the
++ * name PAL uses; mixer_paths_wsa_<card>.xml is the legacy Linux name.
++ */
+ #if defined (LINUX_ENABLED)
+-    #define MIXER_XML_BASE_STRING_NAME "mixer_paths_wsa"
+-#elif defined (FEATURE_IPQ_OPENWRT)
+-    #define MIXER_XML_BASE_STRING_NAME "mixer_paths"
++static const char * const mixer_xml_base_names[] = { "mixer_paths", "mixer_paths_wsa" };
+ #else
+-    #define MIXER_XML_BASE_STRING_NAME "mixer_paths"
++static const char * const mixer_xml_base_names[] = { "mixer_paths" };
+ #endif
+ 
+ #define ID_RIFF 0x46464952
+@@ -2589,21 +2591,24 @@ MCS_EXPORT int32_t mcs_init(void)
+     AR_LOG_INFO(LOG_TAG, "MCS front ends: playback %u (v1 PCM%u), record %u (v1 PCM%u)",
+                 pb_fe_pool.count, pb_fe_pool.v1_id, rec_fe_pool.count, rec_fe_pool.v1_id);
+ 
+-    /* mixer_paths_<card extn>.xml, then the name without the variant */
+-    mcs_build_xml_path(mixer_xml_file, sizeof(mixer_xml_file), vendor_config_path,
+-                       MIXER_XML_BASE_STRING_NAME, file_name_extn);
+-    mcs_info->audio_route = audio_route_init(snd_card, mixer_xml_file);
+-    if (!mcs_info->audio_route && file_name_extn_wo_variant[0]) {
+-        AR_LOG_INFO(LOG_TAG, "audio route init failed with %s, trying without variant",
+-                    mixer_xml_file);
++    /* <base>_<card extn>.xml, then the name without the variant, per base */
++    for (i = 0; !mcs_info->audio_route &&
++                i < sizeof(mixer_xml_base_names) / sizeof(mixer_xml_base_names[0]); i++) {
++        mcs_build_xml_path(mixer_xml_file, sizeof(mixer_xml_file), vendor_config_path,
++                           mixer_xml_base_names[i], file_name_extn);
++        if (access(mixer_xml_file, R_OK) == 0)
++            mcs_info->audio_route = audio_route_init(snd_card, mixer_xml_file);
++        if (mcs_info->audio_route || !file_name_extn_wo_variant[0])
++            continue;
+         mcs_build_xml_path(mixer_xml_file, sizeof(mixer_xml_file), vendor_config_path,
+-                           MIXER_XML_BASE_STRING_NAME, file_name_extn_wo_variant);
+-        mcs_info->audio_route = audio_route_init(snd_card, mixer_xml_file);
++                           mixer_xml_base_names[i], file_name_extn_wo_variant);
++        if (access(mixer_xml_file, R_OK) == 0)
++            mcs_info->audio_route = audio_route_init(snd_card, mixer_xml_file);
+     }
+     if (!mcs_info->audio_route) {
+         /* codec-less targets: back ends need no mixer path, keep going */
+-        AR_LOG_ERR(LOG_TAG, "audio route init failed (%s); mixer paths will not be applied",
+-                   mixer_xml_file);
++        AR_LOG_ERR(LOG_TAG, "no mixer_paths xml for %s in %s; mixer paths will not be applied",
++                   file_name_extn, vendor_config_path);
+     } else {
+         AR_LOG_INFO(LOG_TAG, "audio route %p, mixer path %s",
+                     mcs_info->audio_route, mixer_xml_file);
+-- 
+2.34.1
+
