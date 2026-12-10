@@ -1,0 +1,63 @@
+From: Saurav Kumar <sauravk@qti.qualcomm.com>
+Date: Thu, 10 Dec 2026 15:01:32 +0530
+Subject: [PATCH] mcs: disconnect the back end before closing the PCM
+
+mcs_stream_close() closed the PCM first and then set "PCM<fe>
+disconnect". Closing the AGM session already disconnects its back ends,
+so the later disconnect failed with -EALREADY (-114) on every stop:
+
+  session_obj_sess_aif_connect: AIF already in state 0
+  agm_session_aif_connect: Error:-114 Connecting aifid:0 with session id=110
+
+Disconnect after pcm_stop() and before pcm_close(), the order PAL uses.
+
+Forwarded: https://github.com/AudioReach/audioreach-graphservices/pull/153
+Signed-off-by: Saurav Kumar <sauravk@qti.qualcomm.com>
+---
+ mcs/src/mcs.c | 20 ++++++++++++--------
+ 1 file changed, 12 insertions(+), 8 deletions(-)
+
+diff --git a/mcs/src/mcs.c b/mcs/src/mcs.c
+index 5835a62..070ad6a 100644
+--- a/mcs/src/mcs.c
++++ b/mcs/src/mcs.c
+@@ -820,17 +820,24 @@ static int mcs_pcm_prepare(unsigned int pcm_flags, int device,
+ }
+ 
+ /*
+- * Stop and close the PCM, close the file, reset the mixer path and
+- * disconnect the FE from the back end. Safe to call on a partially
+- * prepared context.
++ * Stop the PCM, disconnect the FE from the back end, close the PCM, reset
++ * the mixer path and close the file. Safe to call on a partially prepared
++ * context.
++ *
++ * The FE is disconnected before pcm_close(), as PAL does: closing the AGM
++ * session already disconnects its back ends, and a disconnect after that
++ * fails with -EALREADY.
+  */
+ static void mcs_stream_close(struct mixer *mixer, int device, char *intf_name,
+                              struct pcm **pcm, ar_fhandle *fh,
+                              struct audio_route *ar, const char *snd_device_name)
+ {
++    if (*pcm && pcm_stop(*pcm))
++        AR_LOG_ERR(LOG_TAG, "stream stop failed");
++    if (mixer && device >= 0 && intf_name && intf_name[0])
++        connect_audio_intf_to_stream(mixer, (unsigned int)device, intf_name,
++                                     STREAM_PCM, false);
+     if (*pcm) {
+-        if (pcm_stop(*pcm))
+-            AR_LOG_ERR(LOG_TAG, "stream stop failed");
+         if (pcm_close(*pcm))
+             AR_LOG_ERR(LOG_TAG, "stream close failed");
+         *pcm = NULL;
+@@ -841,9 +848,6 @@ static void mcs_stream_close(struct mixer *mixer, int device, char *intf_name,
+         ar_fclose(*fh);
+         *fh = NULL;
+     }
+-    if (mixer && device >= 0 && intf_name && intf_name[0])
+-        connect_audio_intf_to_stream(mixer, (unsigned int)device, intf_name,
+-                                     STREAM_PCM, false);
+ }
+ 
+ /*

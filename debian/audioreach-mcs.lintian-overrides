@@ -1,0 +1,4 @@
+# libmcs is not a linkable library: libaudioreach-ats dlopen()s it as
+# "libmcs.so" at runtime, so it has no versioned SONAME.
+audioreach-mcs: package-name-doesnt-match-sonames libmcs
+audioreach-mcs: shared-library-lacks-version usr/lib/aarch64-linux-gnu/libmcs.so libmcs.so

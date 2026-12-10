@@ -1,0 +1,115 @@
+From: Saurav Kumar <sauravk@qti.qualcomm.com>
+Date: Wed, 9 Dec 2026 13:06:56 +0530
+Subject: [PATCH] mcs: mcs_test: add -C to set the device channel count
+
+mcs_test used the stream channel count for the device (back end) media
+format as well. On GLYMUR CRD the WSA-RX-0 speaker back end drives two
+woofers and two tweeters and PAL opens it with 4 channels (ch_msk 0xf);
+with 2 device channels the graph ran but nothing was heard.
+
+Add -C <ch> for the device channel count (default: the stream channel
+count) and print the stream / device media format at start.
+
+Forwarded: https://github.com/AudioReach/audioreach-graphservices/pull/153
+Signed-off-by: Saurav Kumar <sauravk@qti.qualcomm.com>
+---
+ mcs/test/src/mcs-test.c | 25 ++++++++++++++++++-------
+ 1 file changed, 18 insertions(+), 7 deletions(-)
+
+diff --git a/mcs/test/src/mcs-test.c b/mcs/test/src/mcs-test.c
+index 95d3421..7b563ab 100644
+--- a/mcs/test/src/mcs-test.c
++++ b/mcs/test/src/mcs-test.c
+@@ -19,7 +19,9 @@
+  * defaults are a common speaker playback / speaker mic record graph; use
+  * -k / -K (repeatable) to pass the exact keys, e.g. the GKV PAL logs
+  * (metadata_print) for the same use case. The CKV comes from the <ckv>
+- * entries of the device in mcs_defs_<card>.xml.
++ * entries of the device in mcs_defs_<card>.xml. The device channel count
++ * (-C) must match the back end, as PAL logs it in configure_hw_ep_media_config
++ * (e.g. 4 for a WSA back end driving two woofers and two tweeters).
+  *
+  * libmcs opens the AGM virtual sound card in this process. Where AGM runs
+  * inside the audio server (PipeWire with PAL), stop the audio server first.
+@@ -57,7 +59,9 @@ static void usage(const char *prog)
+         "options:\n"
+         "  -d <sec>        duration (default 10)\n"
+         "  -r <hz>         sample rate (default 48000)\n"
+-        "  -c <ch>         channels (default 2 play, 1 rec)\n"
++        "  -c <ch>         stream (file) channels (default 2 play, 1 rec)\n"
++        "  -C <ch>         device (back end) channels (default: same as -c),\n"
++        "                  e.g. -C 4 for a 4 speaker WSA back end\n"
+         "  -b <bits>       bit width 16/24/32 (default 16)\n"
+         "  -k <key:value>  playback graph key, hex, repeatable (replaces defaults)\n"
+         "  -K <key:value>  record graph key, hex, repeatable (replaces defaults)\n"
+@@ -135,7 +139,7 @@ int main(int argc, char **argv)
+     };
+     uint32_t npkv = 4, nrkv = 4;
+     int user_pkv = 0, user_rkv = 0;
+-    int duration = 10, rate = 48000, ch = 0, bits = 16;
++    int duration = 10, rate = 48000, ch = 0, dev_ch = 0, bits = 16;
+     const char *mode, *play_file = NULL, *rec_file = NULL;
+     static mcs_play_rec_t req;
+     uint32_t cmd, size;
+@@ -177,11 +181,12 @@ int main(int argc, char **argv)
+         rec_file = argv[3];
+ 
+     optind = 2 + nargs;
+-    while ((opt = getopt(argc, argv, "d:r:c:b:k:K:")) != -1) {
++    while ((opt = getopt(argc, argv, "d:r:c:C:b:k:K:")) != -1) {
+         switch (opt) {
+         case 'd': duration = atoi(optarg); break;
+         case 'r': rate = atoi(optarg); break;
+         case 'c': ch = atoi(optarg); break;
++        case 'C': dev_ch = atoi(optarg); break;
+         case 'b': bits = atoi(optarg); break;
+         case 'k':
+             if (!user_pkv) { npkv = 0; user_pkv = 1; }
+@@ -202,7 +207,7 @@ int main(int argc, char **argv)
+             return 1;
+         }
+     }
+-    if (duration <= 0 || rate <= 0 || ch < 0 ||
++    if (duration <= 0 || rate <= 0 || ch < 0 || dev_ch < 0 ||
+         (bits != 16 && bits != 24 && bits != 32)) {
+         fprintf(stderr, "invalid duration / rate / channels / bit width\n");
+         return 1;
+@@ -218,7 +223,7 @@ int main(int argc, char **argv)
+         mcs_play_t *p = &req.playback_session;
+         uint16_t pch = ch ? ch : 2;
+ 
+-        set_props(&p->device_properties, rate, pch, bits);
++        set_props(&p->device_properties, rate, dev_ch ? dev_ch : pch, bits);
+         set_props(&p->stream_properties, rate, pch, bits);
+         p->graph_key_vector.num_kvps = npkv;
+         p->graph_key_vector.kvp = pkv;
+@@ -229,12 +234,15 @@ int main(int argc, char **argv)
+             goto deinit;
+         }
+         print_kv("play", &p->graph_key_vector);
++        printf("play: stream %u ch, device %u ch, %d hz, %d bit\n",
++               p->stream_properties.num_channels,
++               p->device_properties.num_channels, rate, bits);
+     }
+     if (rec_file) {
+         mcs_record_t *r = &req.record_session;
+         uint16_t rch = ch ? ch : 1;
+ 
+-        set_props(&r->device_properties, rate, rch, bits);
++        set_props(&r->device_properties, rate, dev_ch ? dev_ch : rch, bits);
+         set_props(&r->stream_properties, rate, rch, bits);
+         r->graph_key_vector.num_kvps = nrkv;
+         r->graph_key_vector.kvp = rkv;
+@@ -246,6 +254,9 @@ int main(int argc, char **argv)
+             goto deinit;
+         }
+         print_kv("rec", &r->graph_key_vector);
++        printf("rec: stream %u ch, device %u ch, %d hz, %d bit\n",
++               r->stream_properties.num_channels,
++               r->device_properties.num_channels, rate, bits);
+     }
+ 
+     if (play_file && rec_file) {
+-- 
+2.34.1
+

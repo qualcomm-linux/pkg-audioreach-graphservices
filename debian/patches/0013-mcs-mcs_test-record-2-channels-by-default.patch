@@ -1,0 +1,32 @@
+From: Saurav Kumar <sauravk@qti.qualcomm.com>
+Date: Thu, 10 Dec 2026 19:00:00 +0530
+Subject: [PATCH] mcs: mcs_test: record 2 channels by default
+
+mcs_test rec / playrec recorded 1 channel unless -c was given. Record
+2 channels from the speaker mic by default; -c still overrides it.
+
+Forwarded: https://github.com/AudioReach/audioreach-graphservices/pull/153
+Signed-off-by: Saurav Kumar <sauravk@qti.qualcomm.com>
+---
+diff --git a/mcs/test/src/mcs-test.c b/mcs/test/src/mcs-test.c
+index 7b563ab..23bdf84 100644
+--- a/mcs/test/src/mcs-test.c
++++ b/mcs/test/src/mcs-test.c
+@@ -59,7 +59,7 @@ static void usage(const char *prog)
+         "options:\n"
+         "  -d <sec>        duration (default 10)\n"
+         "  -r <hz>         sample rate (default 48000)\n"
+-        "  -c <ch>         stream (file) channels (default 2 play, 1 rec)\n"
++        "  -c <ch>         stream (file) channels (default 2 play, 2 rec)\n"
+         "  -C <ch>         device (back end) channels (default: same as -c),\n"
+         "                  e.g. -C 4 for a 4 speaker WSA back end\n"
+         "  -b <bits>       bit width 16/24/32 (default 16)\n"
+@@ -240,7 +240,7 @@ int main(int argc, char **argv)
+     }
+     if (rec_file) {
+         mcs_record_t *r = &req.record_session;
+-        uint16_t rch = ch ? ch : 1;
++        uint16_t rch = ch ? ch : 2;
+ 
+         set_props(&r->device_properties, rate, dev_ch ? dev_ch : rch, bits);
+         set_props(&r->stream_properties, rate, rch, bits);

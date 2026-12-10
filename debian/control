@@ -5,9 +5,13 @@ Uploaders:
  Lukas Märdian <lukas.maerdian@oss.qualcomm.com>,
 Build-Depends:
  debhelper-compat (= 13),
+ audioreach-kvh2xml-dev,
  audioreach-linux-dev,
+ libaudioroute-dev,
  libdiag-dev,
+ libexpat1-dev,
  libglib2.0-dev,
+ libtinyalsa-dev,
  pkgconf,
 Standards-Version: 4.6.2
 Homepage: https://github.com/Audioreach/audioreach-graphservices
@@ -53,9 +57,38 @@ Section: libs
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+Recommends:
+ audioreach-mcs,
 Description: AudioReach tuning service runtime library
  This library provides tuning commands and calibration transport support for
  AudioReach clients.
+
+Package: audioreach-mcs
+Architecture: arm64
+Multi-Arch: same
+Section: libs
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: AudioReach tuning service Media Control Service plugin
+ libmcs is loaded at runtime by the AudioReach tuning service (ATS) to serve
+ the Media Control Service commands of the tuning tools: playing and
+ recording through PCM front ends reserved for MCS, with the device and
+ calibration key vectors taken from mcs_defs XML files in
+ /usr/share/audioreach.
+
+Package: audioreach-mcs-test
+Architecture: arm64
+Multi-Arch: foreign
+Section: utils
+Depends:
+ audioreach-mcs (= ${binary:Version}),
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: AudioReach Media Control Service test tool
+ mcs_test drives libmcs directly, issuing the same play, record and stop
+ commands as the AudioReach tuning service, so that MCS playback and
+ recording can be checked on the target without ARC/QACT.
 
 Package: libaudioreach-ats-dev
 Architecture: arm64
