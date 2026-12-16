@@ -14,6 +14,7 @@
 #include "ar_osal_sys_id.h"
 #include "gpr_api_inline.h"
 #include "apm_api.h"
+#include "amdb_api.h"
 #include "ar_util_err_detection.h"
 #include "ar_osal_servreg.h"
 
@@ -208,6 +209,9 @@ int32_t gsl_send_spf_cmd(gpr_packet_t **packet, struct gsl_signal *sig_p,
 		} else if (opcode == APM_CMD_GRAPH_PREPARE) {
 			rc = gsl_signal_timedwait(sig_p, GSL_GRAPH_PREPARE_TIMEOUT_MS, &ev_flags,
 				&spf_status, rsp_pkt);
+		} else if (opcode == AMDB_CMD_LOAD_MODULES) {
+			rc = gsl_signal_timedwait(sig_p, GSL_AMDB_LOAD_MODULES_TIMEOUT_MS, &ev_flags,
+				&spf_status, rsp_pkt);
 		} else {
 			rc = gsl_signal_timedwait(sig_p, GSL_SPF_TIMEOUT_MS, &ev_flags,
 				&spf_status, rsp_pkt);
@@ -279,7 +283,7 @@ int32_t gsl_send_spf_cmd_wait_for_basic_rsp(gpr_packet_t **packet,
 	if (!rc && rsp && rsp->opcode == GPR_IBASIC_RSP_RESULT) {
 		basic_rsp = GPR_PKT_GET_PAYLOAD(struct spf_cmd_basic_rsp, rsp);
 		if (cached_opcode != basic_rsp->opcode) {
-			GSL_ERR("Recieved unexpected rsp opcode %x, expected %x",
+			GSL_ERR("Received unexpected rsp opcode %x, expected %x",
 				basic_rsp->opcode, cached_opcode);
 			rc = AR_EUNEXPECTED;
 		}
