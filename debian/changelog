@@ -1,4 +1,4 @@
-audioreach-graphservices (1.1.1-0qli1~) UNRELEASED; urgency=medium
+audioreach-graphservices (1.1.1-0qli1) forky; urgency=medium
 
   [ GitHub Service Bot ]
   * New upstream release 1.1.1
@@ -14,7 +14,7 @@ audioreach-graphservices (1.1.1-0qli1~) UNRELEASED; urgency=medium
   * d/libaudioreach-gpr-dev.install: Follow upstream move of GPR headers.
   * d/copyright: Update for upstream relicensing to BSD-3-Clause.
 
- -- Lukas Märdian <lukas.maerdian@oss.qualcomm.com>  Wed, 16 Dec 2026 14:24:55 +0100
+ -- Debusine Action Bot <noreply@bot.invalid>  Wed, 16 Dec 2026 14:02:12 +0000
 
 audioreach-graphservices (1.0.0-0qli1) forky; urgency=medium
 
