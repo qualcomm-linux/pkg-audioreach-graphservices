@@ -5357,13 +5357,19 @@ int32_t AcdbGetSubgraphCalibration(AcdbAudioCalContextInfo *info,
 
         if (info->should_check_hw_accel)
         {
-            status = DataProcIsHwAccelParam(info->hw_accel_module_list_offset,
+            /*
+             * Use a local variable for HW Accel check result so that
+             * function-level status is not overwritten by AR_ENOTEXIST
+             * from non-target memory type parameters.
+             */
+            int32_t hw_status = DataProcIsHwAccelParam(
+                info->hw_accel_module_list_offset,
                 module_header.module_iid, module_header.parameter_id);
 
             switch (mem_type)
             {
             case ACDB_HW_ACCEL_MEM_DEFAULT:
-                if (AR_SUCCEEDED(status))
+                if (AR_SUCCEEDED(hw_status))
                 {
                     cur_dot_offset += sizeof(uint32_t);
                     continue;
@@ -11193,7 +11199,7 @@ int32_t AcdbZip1(uint32_t num_elem_1, uint32_t *list_1,
 
 /**
 * \brief
-*		Checks for the existance of a CKV within the lookup table
+*		Checks for the existence of a CKV within the lookup table
 *
 * \param[in] kv_list: contains the key id and value lists that are
 *            used to compare against an entry in the lookup table
@@ -13867,7 +13873,7 @@ int32_t AcdbGetParameterCalData(AcdbParameterCalData *req, AcdbBlob* rsp)
     if (AR_FAILED(status))
     {
         //Either CKV not found or another error occured
-        ACDB_ERR("Error[%d]: Could not find a matcing CKV.", status);
+        ACDB_ERR("Error[%d]: Could not find a matching CKV.", status);
         return status;
     }
 

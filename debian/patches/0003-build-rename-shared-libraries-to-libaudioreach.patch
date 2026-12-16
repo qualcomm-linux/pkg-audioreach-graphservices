@@ -29,12 +29,12 @@ Signed-off-by: Lukas Märdian <lukas.maerdian@oss.qualcomm.com>
  gpr/Makefile.am           | 17 ++++++++---------
  gpr/gpr.pc.in             |  2 +-
  gsl/Android.mk            |  6 +++---
- gsl/Makefile.am           | 16 ++++++++--------
+ gsl/Makefile.am           | 18 +++++++++---------
  gsl/gsl.pc.in             |  2 +-
  public_headers/config.yml | 10 +++++-----
  spf/Makefile.am           | 10 +++++-----
  spf/spf.pc.in             |  2 +-
- 18 files changed, 80 insertions(+), 81 deletions(-)
+ 18 files changed, 81 insertions(+), 82 deletions(-)
 
 diff --git a/acdb/Android.mk b/acdb/Android.mk
 index 896f95b..d1530cd 100644
@@ -101,7 +101,7 @@ index 6898b4f..f0d2df3 100644
 +Libs: -L${libdir} -laudioreach-acdb
  Cflags: -I${includedir}
 diff --git a/acdb/ats/Makefile.am b/acdb/ats/Makefile.am
-index 5353c71..b809938 100644
+index 5353c71..30505da 100644
 --- a/acdb/ats/Makefile.am
 +++ b/acdb/ats/Makefile.am
 @@ -65,13 +65,13 @@ lib_includedir = $(includedir)
@@ -178,10 +178,10 @@ index 840d99f..a8e8158 100644
 +Libs: -L${libdir} -laudioreach-ats
  Cflags: -I${includedir}
 diff --git a/ar_osal/Makefile.am b/ar_osal/Makefile.am
-index 02de8e8..92a5f1d 100644
+index 1542ff0..79f225f 100644
 --- a/ar_osal/Makefile.am
 +++ b/ar_osal/Makefile.am
-@@ -74,10 +74,10 @@ if KERNEL_HEADER
+@@ -78,10 +78,10 @@ if KERNEL_HEADER
  AM_CFLAGS += -DMSM_AUDIO_CUSTOM_STACK
  endif
  
@@ -194,7 +194,7 @@ index 02de8e8..92a5f1d 100644
  AM_CFLAGS += -DAR_OSAL_USE_CUTILS
  endif
  
-@@ -86,14 +86,14 @@ AM_CFLAGS += -DION_DRIVER_UNSUPPORTED
+@@ -90,14 +90,14 @@ AM_CFLAGS += -DION_DRIVER_UNSUPPORTED
  endif
  
  if USE_GLIB
@@ -211,7 +211,7 @@ index 02de8e8..92a5f1d 100644
  endif
  
  if USE_G_STR_FUNC
-@@ -102,14 +102,14 @@ endif
+@@ -106,14 +106,14 @@ endif
  
  lib_includedir = $(includedir)
  lib_include_HEADERS = $(osal_sources)
@@ -245,7 +245,7 @@ index 52be5fd..cb9b71f 100644
 +Libs: -L${libdir} -laudioreach-osal
  Cflags: -I${includedir}
 diff --git a/ar_util/Makefile.am b/ar_util/Makefile.am
-index 3b81428..f4c7553 100644
+index 3b81428..c471a11 100644
 --- a/ar_util/Makefile.am
 +++ b/ar_util/Makefile.am
 @@ -19,9 +19,9 @@ util_c_sources = src/ar_util_data_log.c \
@@ -289,11 +289,11 @@ index f5ab35f..1415a44 100644
  LOCAL_MODULE_TAGS := optional
  LOCAL_VENDOR_MODULE := true
 diff --git a/gpr/Makefile.am b/gpr/Makefile.am
-index c586007..9cb6ba4 100644
+index 5816478..28adf23 100644
 --- a/gpr/Makefile.am
 +++ b/gpr/Makefile.am
 @@ -55,11 +55,11 @@ gpr_c_sources =  ./core/src/gpr_drv.c \
- lib_includedir = $(includedir)
+ lib_includedir = $(includedir)/gpr
  lib_include_HEADERS = $(gpr_sources)
  
 -lib_LTLIBRARIES = libar-gpr.la
@@ -329,7 +329,7 @@ index c586007..9cb6ba4 100644
 +libaudioreach_gpr_la_CFLAGS = $(AM_CFLAGS)
 +libaudioreach_gpr_la_LDFLAGS = -shared -version-number @LT_VERSION_NUMBER@
 diff --git a/gpr/gpr.pc.in b/gpr/gpr.pc.in
-index 9b0ccd2..448f8f6 100644
+index 96b867b..b569737 100644
 --- a/gpr/gpr.pc.in
 +++ b/gpr/gpr.pc.in
 @@ -6,5 +6,5 @@ includedir=@includedir@
@@ -338,7 +338,7 @@ index 9b0ccd2..448f8f6 100644
  Version: @LT_VERSION@
 -Libs: -L${libdir} -lar-gpr
 +Libs: -L${libdir} -laudioreach-gpr
- Cflags: -I${includedir}
+ Cflags: -I${includedir}/gpr
 diff --git a/gsl/Android.mk b/gsl/Android.mk
 index 59b7d5d..fd7f14d 100644
 --- a/gsl/Android.mk
@@ -365,10 +365,10 @@ index 59b7d5d..fd7f14d 100644
  LOCAL_C_INCLUDES := $(LOCAL_PATH)/api\
      $(LOCAL_PATH)/inc\
 diff --git a/gsl/Makefile.am b/gsl/Makefile.am
-index d4dd1a9..0ed3169 100644
+index 87b2bdc..a56088e 100644
 --- a/gsl/Makefile.am
 +++ b/gsl/Makefile.am
-@@ -58,14 +58,14 @@ gsl_c_sources = ./src/gsl_graph.c \
+@@ -58,18 +58,18 @@ gsl_c_sources = ./src/gsl_graph.c \
  lib_includedir = $(includedir)
  lib_include_HEADERS = $(gsl_sources)
  
@@ -377,13 +377,18 @@ index d4dd1a9..0ed3169 100644
 -libar_gsl_la_LIBADD = $(top_builddir)/acdb/libar-acdb.la $(top_builddir)/ar_osal/libar-osal.la $(top_builddir)/ar_util/libar-util.la $(top_builddir)/spf/libar-spfhdrs.la $(top_builddir)/gpr/libar-gpr.la
 -libar_gsl_la_SOURCES = $(gsl_c_sources)
 -libar_gsl_la_CFLAGS = $(AM_CFLAGS)
--libar_gsl_la_LDFLAGS = -shared -version-number @LT_VERSION_NUMBER@
+-libar_gsl_la_LDFLAGS = -shared -version-number @GSL_LT_VERSION_NUMBER@
 +lib_LTLIBRARIES = libaudioreach-gsl.la
 +libaudioreach_gsl_la_CC = @CC@
 +libaudioreach_gsl_la_LIBADD = $(top_builddir)/acdb/libaudioreach-acdb.la $(top_builddir)/ar_osal/libaudioreach-osal.la $(top_builddir)/ar_util/libaudioreach-util.la $(top_builddir)/spf/libaudioreach-spfhdrs.la $(top_builddir)/gpr/libaudioreach-gpr.la
 +libaudioreach_gsl_la_SOURCES = $(gsl_c_sources)
 +libaudioreach_gsl_la_CFLAGS = $(AM_CFLAGS)
-+libaudioreach_gsl_la_LDFLAGS = -shared -version-number @LT_VERSION_NUMBER@
++libaudioreach_gsl_la_LDFLAGS = -shared -version-number @GSL_LT_VERSION_NUMBER@
+ 
+ if MDSP_PROC
+-libar_gsl_la_CFLAGS += -DMDSP_PROC
++libaudioreach_gsl_la_CFLAGS += -DMDSP_PROC
+ endif
  
  if USES_ATS_DATA_LOGGING
 -libar_gsl_la_CFLAGS += -DATS_DATA_LOGGING
@@ -421,10 +426,10 @@ index daf616d..bee404f 100644
 +  - path: build/usr/lib/libaudioreach-osal.so
 +  - path: build/usr/lib/libaudioreach-acdb.so
 diff --git a/spf/Makefile.am b/spf/Makefile.am
-index 5b51abf..8c2a664 100644
+index afd5313..dd14119 100644
 --- a/spf/Makefile.am
 +++ b/spf/Makefile.am
-@@ -156,8 +156,8 @@ asps_includedir = $(includedir)/spf/asps
+@@ -157,8 +157,8 @@ asps_includedir = $(includedir)/spf/asps
  asps_include_HEADERS = $(asps_sources)
  
  #LIBRARY for LE apps

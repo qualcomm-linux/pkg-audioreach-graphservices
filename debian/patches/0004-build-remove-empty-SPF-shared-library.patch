@@ -20,7 +20,7 @@ Signed-off-by: Lukas Märdian <lukas.maerdian@oss.qualcomm.com>
  3 files changed, 2 insertions(+), 17 deletions(-)
 
 diff --git a/gsl/Makefile.am b/gsl/Makefile.am
-index 0ed3169..ea6bc40 100644
+index a56088e..7e38c32 100644
 --- a/gsl/Makefile.am
 +++ b/gsl/Makefile.am
 @@ -60,7 +60,7 @@ lib_include_HEADERS = $(gsl_sources)
@@ -31,9 +31,9 @@ index 0ed3169..ea6bc40 100644
 +libaudioreach_gsl_la_LIBADD = $(top_builddir)/acdb/libaudioreach-acdb.la $(top_builddir)/ar_osal/libaudioreach-osal.la $(top_builddir)/ar_util/libaudioreach-util.la $(top_builddir)/gpr/libaudioreach-gpr.la
  libaudioreach_gsl_la_SOURCES = $(gsl_c_sources)
  libaudioreach_gsl_la_CFLAGS = $(AM_CFLAGS)
- libaudioreach_gsl_la_LDFLAGS = -shared -version-number @LT_VERSION_NUMBER@
+ libaudioreach_gsl_la_LDFLAGS = -shared -version-number @GSL_LT_VERSION_NUMBER@
 diff --git a/spf/Makefile.am b/spf/Makefile.am
-index 8c2a664..ef7adef 100644
+index dd14119..22cdb12 100644
 --- a/spf/Makefile.am
 +++ b/spf/Makefile.am
 @@ -2,13 +2,6 @@ pkgconfigdir = $(libdir)/pkgconfig
@@ -50,7 +50,7 @@ index 8c2a664..ef7adef 100644
  spf_sources = ./api/apm/apm_api.h \
                  ./api/apm/apm_api_version.h \
                  ./api/apm/apm_container_api.h \
-@@ -154,10 +147,3 @@ spf_include_HEADERS = $(spf_sources)
+@@ -155,10 +148,3 @@ spf_include_HEADERS = $(spf_sources)
  
  asps_includedir = $(includedir)/spf/asps
  asps_include_HEADERS = $(asps_sources)
