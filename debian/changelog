@@ -1,8 +1,8 @@
 audioreach-graphservices (1.1.1-0qli1~bpo13+1~) UNRELEASED; urgency=medium
 
-  * Unreleased changes
+  * Rebuild for trixie.
 
- -- Debusine Action Bot <noreply@bot.invalid>  Mon, 14 Sep 2026 10:09:53 +0000
+ -- Lukas Märdian <lukas.maerdian@oss.qualcomm.com>  Wed, 16 Dec 2026 15:09:42 +0100
 
 audioreach-graphservices (1.1.1-0qli1) forky; urgency=medium
 
