@@ -1,0 +1,50 @@
+.TH ATS_GATEWAY 1 "December 2026" "audioreach-graphservices" "User Commands"
+.SH NAME
+ats_gateway \- AudioReach tuning service TCP/IP gateway
+.SH SYNOPSIS
+.B ats_gateway
+.RI [ port ]
+.br
+.B ats_gateway
+.I address port
+.SH DESCRIPTION
+.B ats_gateway
+connects audio tuning tools such as QACT to the AudioReach tuning service
+(ATS) on the device.
+It listens for one TCP/IP client and forwards its requests to the ATS server
+in libaudioreach-ats over the abstract Unix domain socket
+.IR @AtsCmdServer .
+.PP
+The ATS server only runs inside an audio client process that has initialized
+the AudioReach tuning service, so such a client has to be running for the
+gateway to connect.
+.SH OPTIONS
+.TP
+.I address
+IPv4 address to listen on.
+The default is 127.0.0.1.
+.TP
+.I port
+TCP port to listen on.
+The default is 5558.
+.SH EXAMPLES
+Listen on the default address and port:
+.PP
+.RS
+.nf
+ats_gateway
+.fi
+.RE
+.PP
+Then forward TCP port 5558 from the host PC to the device, for example with
+.PP
+.RS
+.nf
+ssh \-L 5558:127.0.0.1:5558 \fIdevice\fR
+.fi
+.RE
+.SH SECURITY
+The gateway has no authentication.
+Any client that can reach the listening address can read and change audio
+calibration data, so do not listen on a non-loopback address on untrusted
+networks.

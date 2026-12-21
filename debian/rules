@@ -2,9 +2,13 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 export DEB_LDFLAGS_MAINT_APPEND = -Wl,-z,defs
+# Enabling the TCP/IP transport (for ats_gateway) stops the upstream sources
+# from defining the DIAG transport implicitly, so request it explicitly to
+# keep QXDM/QACT tuning over diag working alongside the gateway.
+export DEB_CPPFLAGS_MAINT_APPEND = -DATS_TRANSPORT_DIAG
 
 %:
 	dh $@
 
 override_dh_auto_configure:
-	dh_auto_configure -- --with-glib --without-cutils --with-syslog --without-dummy_diag --with-libdiag_headers --with-qcom --with-audio_dma_support --without-ats_transport_tcp_ip --without-ats_data_logging --with-msm-audio-ion-disable
+	dh_auto_configure -- --with-glib --without-cutils --with-syslog --without-dummy_diag --with-libdiag_headers --with-qcom --with-audio_dma_support --with-ats_transport_tcp_ip --without-ats_data_logging --with-msm-audio-ion-disable

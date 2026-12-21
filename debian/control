@@ -14,6 +14,21 @@ Homepage: https://github.com/Audioreach/audioreach-graphservices
 Vcs-Git: https://github.com/qualcomm-linux/pkg-audioreach-graphservices
 Vcs-Browser: https://github.com/qualcomm-linux/pkg-audioreach-graphservices
 
+Package: audioreach-ats-gateway
+Architecture: arm64
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Recommends:
+ libaudioreach-ats1 (= ${binary:Version}),
+Description: AudioReach tuning service TCP/IP gateway
+ This package provides ats_gateway, which accepts TCP/IP connections from
+ audio tuning tools such as QACT on the host PC and forwards them to the
+ AudioReach tuning service running inside an audio client on the device.
+ .
+ By default the gateway listens on 127.0.0.1:5558, which is usually reached
+ through a USB port forward.
+
 Package: audioreach-spf-dev
 Architecture: arm64
 Section: libdevel
