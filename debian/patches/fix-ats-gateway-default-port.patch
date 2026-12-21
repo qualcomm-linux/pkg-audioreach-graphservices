@@ -1,0 +1,19 @@
+Description: Fall back to the default port when ats_gateway gets no arguments
+ Running ats_gateway without arguments left the port string empty, and the
+ TcpipGatewayServer constructor then aborted on an uncaught
+ std::invalid_argument from std::stoi(""). Start from TGWS_DEFAULT_PORT
+ (5558) instead, so a plain "ats_gateway" listens on 127.0.0.1:5558.
+Author: Lukas Märdian <lukas.maerdian@oss.qualcomm.com>
+Forwarded: no
+Last-Update: 2026-12-21
+--- a/acdb/ats/transports/tcpip_gateway/src/tcpip_gateway_main.cpp
++++ b/acdb/ats/transports/tcpip_gateway/src/tcpip_gateway_main.cpp
+@@ -35,7 +35,7 @@
+ int main(int argc, char *argv[])
+ {
+     int32_t status = AR_EOK;
+-    std::string pc_port = "";
++    std::string pc_port = std::to_string(TGWS_DEFAULT_PORT);
+     std::string ip_addr = TGWS_DEFAULT_IP_ADDRESS;
+ 
+     GATEWAY_ERR("Inside gateway main");//DEBUG
